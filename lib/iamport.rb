@@ -1,5 +1,6 @@
 require "iamport/version"
 require "httparty"
+require "uri"
 
 module Iamport
   IAMPORT_HOST = "https://api.iamport.kr".freeze
@@ -40,7 +41,7 @@ module Iamport
     # Get payment information using imp_uid
     # GET /payments/{imp_uid}
     def payment(imp_uid)
-      uri = "payments/#{imp_uid}"
+      uri = "payments/#{path_segment(imp_uid)}"
 
       pay_get(uri)
     end
@@ -48,7 +49,7 @@ module Iamport
     # Get multiple payments by imp_uid[]
     # GET /payments
     def payments_by_imp_uid(imp_uid_list = [])
-      uri = "payments?" + imp_uid_list.map { |uid| "imp_uid[]=#{uid}" }.join("&")
+      uri = "payments?" + imp_uid_list.map { |uid| "imp_uid[]=#{URI.encode_www_form_component(uid)}" }.join("&")
 
       pay_get(uri)
     end
@@ -62,7 +63,7 @@ module Iamport
       from = options[:from]
       to = options[:to]
 
-      uri = "payments/status/#{status}?page=#{page}"
+      uri = "payments/status/#{path_segment(status)}?page=#{page}"
       uri += "&from=#{from}" if from
       uri += "&to=#{to}" if to
 
@@ -72,8 +73,8 @@ module Iamport
     # Find payment information using merchant uid
     # GET /payments/find/{merchant_uid}/{payment_status}
     def find(merchant_uid, payment_status = nil)
-      uri = "payments/find/#{CGI.escape(merchant_uid)}"
-      uri += "/#{payment_status}" if payment_status
+      uri = "payments/find/#{path_segment(merchant_uid)}"
+      uri += "/#{path_segment(payment_status)}" if payment_status && payment_status != ""
 
       pay_get(uri)
     end
@@ -81,8 +82,8 @@ module Iamport
     # Find all payments by merchant_uid (including duplicates)
     # GET /payments/findAll/{merchant_uid}/{payment_status}
     def find_all(merchant_uid, payment_status = nil)
-      uri = "payments/findAll/#{CGI.escape(merchant_uid)}"
-      uri += "/#{payment_status}" if payment_status
+      uri = "payments/findAll/#{path_segment(merchant_uid)}"
+      uri += "/#{path_segment(payment_status)}" if payment_status && payment_status != ""
 
       pay_get(uri)
     end
@@ -90,7 +91,7 @@ module Iamport
     # Get payment balance detail
     # GET /payments/{imp_uid}/balance
     def payment_balance(imp_uid)
-      uri = "payments/#{imp_uid}/balance"
+      uri = "payments/#{path_segment(imp_uid)}/balance"
 
       pay_get(uri)
     end
@@ -114,7 +115,7 @@ module Iamport
     # Get prepared payment information by merchant_uid
     # GET /payments/prepare/{merchant_uid}
     def prepared(merchant_uid)
-      uri = "payments/prepare/#{CGI.escape(merchant_uid)}"
+      uri = "payments/prepare/#{path_segment(merchant_uid)}"
 
       pay_get(uri)
     end
@@ -134,7 +135,7 @@ module Iamport
     # Get certification info
     # GET /certifications/{imp_uid}
     def get_certificate(imp_uid)
-      uri = "certifications/#{imp_uid}"
+      uri = "certifications/#{path_segment(imp_uid)}"
 
       pay_get(uri)
     end
@@ -142,7 +143,7 @@ module Iamport
     # Delete certification info
     # DELETE /certifications/{imp_uid}
     def delete_certificate(imp_uid)
-      uri = "certifications/#{imp_uid}"
+      uri = "certifications/#{path_segment(imp_uid)}"
 
       pay_delete(uri)
     end
@@ -158,7 +159,7 @@ module Iamport
     # Confirm OTP for identity verification
     # POST /certifications/otp/confirm/{imp_uid}
     def confirm_otp(imp_uid, body)
-      uri = "certifications/otp/confirm/#{imp_uid}"
+      uri = "certifications/otp/confirm/#{path_segment(imp_uid)}"
 
       pay_post(uri, body)
     end
@@ -170,7 +171,7 @@ module Iamport
     # Get escrow logistics info
     # GET /escrows/logis/{imp_uid}
     def get_escrow_logis(imp_uid)
-      uri = "escrows/logis/#{imp_uid}"
+      uri = "escrows/logis/#{path_segment(imp_uid)}"
 
       pay_get(uri)
     end
@@ -178,7 +179,7 @@ module Iamport
     # Create escrow logistics info
     # POST /escrows/logis/{imp_uid}
     def create_escrow_logis(imp_uid, body)
-      uri = "escrows/logis/#{imp_uid}"
+      uri = "escrows/logis/#{path_segment(imp_uid)}"
 
       pay_post(uri, body)
     end
@@ -186,7 +187,7 @@ module Iamport
     # Update escrow logistics info
     # PUT /escrows/logis/{imp_uid}
     def update_escrow_logis(imp_uid, body)
-      uri = "escrows/logis/#{imp_uid}"
+      uri = "escrows/logis/#{path_segment(imp_uid)}"
 
       pay_put(uri, body)
     end
@@ -198,7 +199,7 @@ module Iamport
     # Get multiple customers billing key info
     # GET /subscribe/customers
     def customers(customer_uid_list = [])
-      uri = "subscribe/customers?" + customer_uid_list.map { |uid| "customer_uid[]=#{uid}" }.join("&")
+      uri = "subscribe/customers?" + customer_uid_list.map { |uid| "customer_uid[]=#{URI.encode_www_form_component(uid)}" }.join("&")
 
       pay_get(uri)
     end
@@ -208,7 +209,7 @@ module Iamport
     # GET /subscribe/customers/{customer_uid}
     { customer: :get, delete_customer: :delete }.each do |method_name, type|
       define_method(method_name) do |customer_uid|
-        uri = "subscribe/customers/#{CGI.escape(customer_uid)}"
+        uri = "subscribe/customers/#{path_segment(customer_uid)}"
 
         send("pay_#{type}", uri)
       end
@@ -217,7 +218,7 @@ module Iamport
     # Create/Update customer billing key
     # POST /subscribe/customers/{customer_uid}
     def create_customer(customer_uid, payload = {})
-      uri = "subscribe/customers/#{CGI.escape(customer_uid)}"
+      uri = "subscribe/customers/#{path_segment(customer_uid)}"
 
       pay_post(uri, payload)
     end
@@ -225,7 +226,7 @@ module Iamport
     # Get customer payments
     # GET /subscribe/customers/{customer_uid}/payments
     def customer_payments(customer_uid)
-      uri = "subscribe/customers/#{CGI.escape(customer_uid)}/payments"
+      uri = "subscribe/customers/#{path_segment(customer_uid)}/payments"
 
       pay_get(uri)
     end
@@ -233,7 +234,7 @@ module Iamport
     # Get customer schedules
     # GET /subscribe/customers/{customer_uid}/schedules
     def customer_schedules(customer_uid)
-      uri = "subscribe/customers/#{CGI.escape(customer_uid)}/schedules"
+      uri = "subscribe/customers/#{path_segment(customer_uid)}/schedules"
 
       pay_get(uri)
     end
@@ -277,7 +278,7 @@ module Iamport
     # Get schedule by merchant_uid
     # GET /subscribe/payments/schedule/{merchant_uid}
     def schedule_merchant_uid(merchant_uid)
-      uri = "subscribe/payments/schedule/#{CGI.escape(merchant_uid)}"
+      uri = "subscribe/payments/schedule/#{path_segment(merchant_uid)}"
 
       pay_get(uri)
     end
@@ -285,7 +286,7 @@ module Iamport
     # Update schedule by merchant_uid
     # PUT /subscribe/payments/schedule/{merchant_uid}
     def update_schedule(merchant_uid, body)
-      uri = "subscribe/payments/schedule/#{CGI.escape(merchant_uid)}"
+      uri = "subscribe/payments/schedule/#{path_segment(merchant_uid)}"
 
       pay_put(uri, body)
     end
@@ -293,7 +294,7 @@ module Iamport
     # Retry failed scheduled payment
     # POST /subscribe/payments/schedule/{merchant_uid}/retry
     def retry_schedule(merchant_uid, body = {})
-      uri = "subscribe/payments/schedule/#{CGI.escape(merchant_uid)}/retry"
+      uri = "subscribe/payments/schedule/#{path_segment(merchant_uid)}/retry"
 
       pay_post(uri, body)
     end
@@ -301,7 +302,7 @@ module Iamport
     # Reschedule failed payment
     # POST /subscribe/payments/schedule/{merchant_uid}/reschedule
     def reschedule(merchant_uid, body = {})
-      uri = "subscribe/payments/schedule/#{CGI.escape(merchant_uid)}/reschedule"
+      uri = "subscribe/payments/schedule/#{path_segment(merchant_uid)}/reschedule"
 
       pay_post(uri, body)
     end
@@ -309,7 +310,7 @@ module Iamport
     # Get schedules by customer_uid
     # GET /subscribe/payments/schedule/customers/{customer_uid}
     def schedule_customer_uid(customer_uid:, from:, to:, page: nil, schedule_status: nil)
-      uri = "subscribe/payments/schedule/customers/#{CGI.escape(customer_uid)}"
+      uri = "subscribe/payments/schedule/customers/#{path_segment(customer_uid)}"
 
       uri += "?from=#{from.to_i}"
       uri += "&to=#{to.to_i}"
@@ -347,7 +348,7 @@ module Iamport
     # Update virtual bank
     # PUT /vbanks/{imp_uid}
     def update_vbank(imp_uid, body)
-      uri = "vbanks/#{imp_uid}"
+      uri = "vbanks/#{path_segment(imp_uid)}"
 
       pay_put(uri, body)
     end
@@ -355,7 +356,7 @@ module Iamport
     # Delete virtual bank
     # DELETE /vbanks/{imp_uid}
     def delete_vbank(imp_uid)
-      uri = "vbanks/#{imp_uid}"
+      uri = "vbanks/#{path_segment(imp_uid)}"
 
       pay_delete(uri)
     end
@@ -378,7 +379,7 @@ module Iamport
     # Get receipt
     # GET /receipts/{imp_uid}
     def get_receipt(imp_uid)
-      uri = "receipts/#{imp_uid}"
+      uri = "receipts/#{path_segment(imp_uid)}"
 
       pay_get(uri)
     end
@@ -386,7 +387,7 @@ module Iamport
     # Create receipt
     # POST /receipts/{imp_uid}
     def create_receipt(imp_uid, body)
-      uri = "receipts/#{imp_uid}"
+      uri = "receipts/#{path_segment(imp_uid)}"
 
       pay_post(uri, body)
     end
@@ -394,7 +395,7 @@ module Iamport
     # Delete receipt
     # DELETE /receipts/{imp_uid}
     def delete_receipt(imp_uid)
-      uri = "receipts/#{imp_uid}"
+      uri = "receipts/#{path_segment(imp_uid)}"
 
       pay_delete(uri)
     end
@@ -402,7 +403,7 @@ module Iamport
     # Get external receipt
     # GET /receipts/external/{merchant_uid}
     def get_external_receipt(merchant_uid)
-      uri = "receipts/external/#{CGI.escape(merchant_uid)}"
+      uri = "receipts/external/#{path_segment(merchant_uid)}"
 
       pay_get(uri)
     end
@@ -410,7 +411,7 @@ module Iamport
     # Create external receipt
     # POST /receipts/external/{merchant_uid}
     def create_external_receipt(merchant_uid, body)
-      uri = "receipts/external/#{CGI.escape(merchant_uid)}"
+      uri = "receipts/external/#{path_segment(merchant_uid)}"
 
       pay_post(uri, body)
     end
@@ -418,7 +419,7 @@ module Iamport
     # Delete external receipt
     # DELETE /receipts/external/{merchant_uid}
     def delete_external_receipt(merchant_uid)
-      uri = "receipts/external/#{CGI.escape(merchant_uid)}"
+      uri = "receipts/external/#{path_segment(merchant_uid)}"
 
       pay_delete(uri)
     end
@@ -438,7 +439,7 @@ module Iamport
     # Get bank name by code
     # GET /banks/{bank_standard_code}
     def bank_code(bank_standard_code)
-      uri = "banks/#{bank_standard_code}"
+      uri = "banks/#{path_segment(bank_standard_code)}"
 
       pay_get(uri)
     end
@@ -454,7 +455,7 @@ module Iamport
     # Get card name by code
     # GET /cards/{card_standard_code}
     def card_code(card_standard_code)
-      uri = "cards/#{card_standard_code}"
+      uri = "cards/#{path_segment(card_standard_code)}"
 
       pay_get(uri)
     end
@@ -494,7 +495,7 @@ module Iamport
     # Revoke CVS payment
     # DELETE /cvs/{imp_uid}
     def delete_cvs(imp_uid)
-      uri = "cvs/#{imp_uid}"
+      uri = "cvs/#{path_segment(imp_uid)}"
 
       pay_delete(uri)
     end
@@ -514,7 +515,7 @@ module Iamport
     # Delete KCP quick pay member
     # DELETE /kcpquick/members/{member_id}
     def delete_kcpquick_member(member_id)
-      uri = "kcpquick/members/#{member_id}"
+      uri = "kcpquick/members/#{path_segment(member_id)}"
 
       pay_delete(uri)
     end
@@ -526,7 +527,7 @@ module Iamport
     # Get single Naver product order
     # GET /naver/product-orders/{product_order_id}
     def naver_product_order(product_order_id)
-      uri = "naver/product-orders/#{product_order_id}"
+      uri = "naver/product-orders/#{path_segment(product_order_id)}"
 
       pay_get(uri)
     end
@@ -542,7 +543,7 @@ module Iamport
     # Get Naver product orders by imp_uid
     # GET /payments/{imp_uid}/naver/product-orders
     def naver_product_orders(imp_uid)
-      uri = "payments/#{imp_uid}/naver/product-orders"
+      uri = "payments/#{path_segment(imp_uid)}/naver/product-orders"
 
       pay_get(uri)
     end
@@ -550,7 +551,7 @@ module Iamport
     # Get Naver cash amount
     # GET /payments/{imp_uid}/naver/cash-amount
     def naver_cash_amount(imp_uid)
-      uri = "payments/#{imp_uid}/naver/cash-amount"
+      uri = "payments/#{path_segment(imp_uid)}/naver/cash-amount"
 
       pay_get(uri)
     end
@@ -558,7 +559,7 @@ module Iamport
     # Naver place product order
     # POST /payments/{imp_uid}/naver/place
     def naver_place(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/place"
+      uri = "payments/#{path_segment(imp_uid)}/naver/place"
 
       pay_post(uri, body)
     end
@@ -566,7 +567,7 @@ module Iamport
     # Naver ship product order
     # POST /payments/{imp_uid}/naver/ship
     def naver_ship(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/ship"
+      uri = "payments/#{path_segment(imp_uid)}/naver/ship"
 
       pay_post(uri, body)
     end
@@ -574,7 +575,7 @@ module Iamport
     # Naver ship exchanged product order
     # POST /payments/{imp_uid}/naver/ship-exchanged
     def naver_ship_exchanged(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/ship-exchanged"
+      uri = "payments/#{path_segment(imp_uid)}/naver/ship-exchanged"
 
       pay_post(uri, body)
     end
@@ -582,7 +583,7 @@ module Iamport
     # Naver cancel product order
     # POST /payments/{imp_uid}/naver/cancel
     def naver_cancel(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/cancel"
+      uri = "payments/#{path_segment(imp_uid)}/naver/cancel"
 
       pay_post(uri, body)
     end
@@ -590,7 +591,7 @@ module Iamport
     # Naver approve cancel product order
     # POST /payments/{imp_uid}/naver/approve-cancel
     def naver_approve_cancel(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/approve-cancel"
+      uri = "payments/#{path_segment(imp_uid)}/naver/approve-cancel"
 
       pay_post(uri, body)
     end
@@ -598,7 +599,7 @@ module Iamport
     # Naver request return product order
     # POST /payments/{imp_uid}/naver/request-return
     def naver_request_return(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/request-return"
+      uri = "payments/#{path_segment(imp_uid)}/naver/request-return"
 
       pay_post(uri, body)
     end
@@ -606,7 +607,7 @@ module Iamport
     # Naver approve return product order
     # POST /payments/{imp_uid}/naver/approve-return
     def naver_approve_return(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/approve-return"
+      uri = "payments/#{path_segment(imp_uid)}/naver/approve-return"
 
       pay_post(uri, body)
     end
@@ -614,7 +615,7 @@ module Iamport
     # Naver reject return product order
     # POST /payments/{imp_uid}/naver/reject-return
     def naver_reject_return(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/reject-return"
+      uri = "payments/#{path_segment(imp_uid)}/naver/reject-return"
 
       pay_post(uri, body)
     end
@@ -622,7 +623,7 @@ module Iamport
     # Naver withhold return product order
     # POST /payments/{imp_uid}/naver/withhold-return
     def naver_withhold_return(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/withhold-return"
+      uri = "payments/#{path_segment(imp_uid)}/naver/withhold-return"
 
       pay_post(uri, body)
     end
@@ -630,7 +631,7 @@ module Iamport
     # Naver resolve return product order
     # POST /payments/{imp_uid}/naver/resolve-return
     def naver_resolve_return(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/resolve-return"
+      uri = "payments/#{path_segment(imp_uid)}/naver/resolve-return"
 
       pay_post(uri, body)
     end
@@ -638,7 +639,7 @@ module Iamport
     # Naver collect exchanged product order
     # POST /payments/{imp_uid}/naver/collect-exchanged
     def naver_collect_exchanged(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/collect-exchanged"
+      uri = "payments/#{path_segment(imp_uid)}/naver/collect-exchanged"
 
       pay_post(uri, body)
     end
@@ -646,7 +647,7 @@ module Iamport
     # Naver confirm payment (escrow)
     # POST /payments/{imp_uid}/naver/confirm
     def naver_confirm(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/confirm"
+      uri = "payments/#{path_segment(imp_uid)}/naver/confirm"
 
       pay_post(uri, body)
     end
@@ -654,7 +655,7 @@ module Iamport
     # Naver deposit point
     # POST /payments/{imp_uid}/naver/point
     def naver_point(imp_uid, body = {})
-      uri = "payments/#{imp_uid}/naver/point"
+      uri = "payments/#{path_segment(imp_uid)}/naver/point"
 
       pay_post(uri, body)
     end
@@ -666,7 +667,7 @@ module Iamport
     # Register partner receipt
     # POST /partners/receipts/{imp_uid}
     def create_partner_receipt(imp_uid, body)
-      uri = "partners/receipts/#{imp_uid}"
+      uri = "partners/receipts/#{path_segment(imp_uid)}"
 
       pay_post(uri, body)
     end
@@ -678,7 +679,7 @@ module Iamport
     # Change Payco order status
     # POST /payco/orders/status/{imp_uid}
     def payco_order_status(imp_uid, body)
-      uri = "payco/orders/status/#{imp_uid}"
+      uri = "payco/orders/status/#{path_segment(imp_uid)}"
 
       pay_post(uri, body)
     end
@@ -702,7 +703,7 @@ module Iamport
     # Get tier info
     # GET /tiers/{tier_code}
     def tier(tier_code)
-      uri = "tiers/#{tier_code}"
+      uri = "tiers/#{path_segment(tier_code)}"
 
       pay_get(uri)
     end
@@ -720,6 +721,13 @@ module Iamport
     end
 
     private
+
+    def path_segment(value)
+      segment = value.to_s
+      raise ArgumentError, "Invalid path segment" if segment.empty? || segment == "." || segment == ".."
+
+      URI::DEFAULT_PARSER.escape(segment, /[^A-Za-z0-9._~-]/)
+    end
 
     # Get header data
     def headers

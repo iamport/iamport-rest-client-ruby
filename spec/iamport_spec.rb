@@ -30,6 +30,29 @@ describe Iamport do
     end
   end
 
+  describe "path parameters" do
+    it "encodes an ID as one path segment" do
+      expect(Iamport).to receive(:pay_get).with("payments/id%20%2B%2F%3F%23%25%ED%95%9C~")
+      Iamport.payment("id +/?#%한~")
+    end
+
+    it "rejects missing, empty, and dot IDs before sending a request" do
+      expect(Iamport).not_to receive(:pay_get)
+      [nil, "", ".", ".."].each do |id|
+        expect { Iamport.payment(id) }.to raise_error(ArgumentError)
+      end
+    end
+
+    it "omits an absent optional status and encodes a supplied one" do
+      [nil, ""].each do |status|
+        expect(Iamport).to receive(:pay_get).with("payments/find/order%20id")
+        Iamport.find("order id", status)
+      end
+      expect(Iamport).to receive(:pay_get).with("payments/findAll/order%20id/a%2Fb")
+      Iamport.find_all("order id", "a/b")
+    end
+  end
+
   describe ".token" do
     it "generates and returns new token" do
       expected_url = "#{IAMPORT_HOST}/users/getToken"
@@ -180,8 +203,8 @@ describe Iamport do
       allow(Iamport).to receive(:token).and_return("NEW_TOKEN")
 
       uid1 = "imp_uid_1"
-      uid2 = "imp_uid_2"
-      expected_url = "#{IAMPORT_HOST}/payments?imp_uid[]=#{uid1}&imp_uid[]=#{uid2}"
+      uid2 = "order &+#%한"
+      expected_url = "#{IAMPORT_HOST}/payments?imp_uid[]=#{uid1}&imp_uid[]=order+%26%2B%23%25%ED%95%9C"
 
       response = {
         "code" => 0,
@@ -599,8 +622,8 @@ describe Iamport do
       allow(Iamport).to receive(:token).and_return("NEW_TOKEN")
 
       uid1 = "cust_1"
-      uid2 = "cust_2"
-      expected_url = "#{IAMPORT_HOST}/subscribe/customers?customer_uid[]=#{uid1}&customer_uid[]=#{uid2}"
+      uid2 = "customer &+#%한"
+      expected_url = "#{IAMPORT_HOST}/subscribe/customers?customer_uid[]=#{uid1}&customer_uid[]=customer+%26%2B%23%25%ED%95%9C"
 
       response = {
         "code" => 0,
