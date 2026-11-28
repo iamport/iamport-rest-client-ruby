@@ -1,5 +1,6 @@
 require "iamport/version"
 require "httparty"
+require "uri"
 
 module Iamport
   IAMPORT_HOST = "https://api.iamport.kr".freeze
@@ -36,7 +37,7 @@ module Iamport
     # Get payment information using imp_uid
     # https://api.iamport.kr/#!/payments/getPaymentByImpUid
     def payment(imp_uid)
-      uri = "payments/#{imp_uid}"
+      uri = "payments/#{path_segment(imp_uid)}"
 
       pay_get(uri)
     end
@@ -48,7 +49,7 @@ module Iamport
       status = options[:status] || "all"
       page = options[:page] || 1
 
-      uri = "payments/status/#{status}?page=#{page}"
+      uri = "payments/status/#{path_segment(status)}?page=#{page}"
 
       pay_get(uri)
     end
@@ -56,7 +57,7 @@ module Iamport
     # Find payment information using merchant uid
     # https://api.iamport.kr/#!/payments/getPaymentByMerchantUid
     def find(merchant_uid)
-      uri = "payments/find/#{merchant_uid}"
+      uri = "payments/find/#{path_segment(merchant_uid)}"
 
       pay_get(uri)
     end
@@ -72,7 +73,7 @@ module Iamport
     # Get prepared payment information by merchant_uid
     # https://api.iamport.kr/#!/payments/prepare/:merchant_uid
     def prepared(merchant_uid)
-      uri = "payments/prepare/#{merchant_uid}"
+      uri = "payments/prepare/#{path_segment(merchant_uid)}"
 
       pay_get(uri)
     end
@@ -111,25 +112,37 @@ module Iamport
     # GET https://api.iamport.kr/#!/subscribe/customers/:customer_uid
     { customer: :get, delete_customer: :delete }.each do |method_name, type|
       define_method(method_name) do |customer_uid|
-        uri = "subscribe/customers/#{customer_uid}"
+        uri = "subscribe/customers/#{path_segment(customer_uid)}"
 
         send("pay_#{type}", uri)
       end
     end
 
+    def create_subscribe_customer(customer_uid, payload = {})
+      warn "[DEPRECATION] `create_subscribe_customer` is deprecated.  Please use `create_customer` instead."
+      create_customer(customer_uid, payload)
+    end
+
     def create_customer(customer_uid, payload = {})
-      uri = "subscribe/customers/#{customer_uid}"
+      uri = "subscribe/customers/#{path_segment(customer_uid)}"
 
       pay_post(uri, payload)
     end
 
     def customer_payments(customer_uid)
-      uri = "subscribe/customers/#{customer_uid}/payments"
+      uri = "subscribe/customers/#{path_segment(customer_uid)}/payments"
 
       pay_get(uri)
     end
 
     private
+
+    def path_segment(value)
+      segment = value.to_s
+      raise ArgumentError, "Invalid path segment" if segment.empty? || segment == "." || segment == ".."
+
+      URI::DEFAULT_PARSER.escape(segment, /[^A-Za-z0-9._~-]/)
+    end
 
     # Get header data
     def headers

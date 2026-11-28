@@ -30,6 +30,27 @@ describe Iamport do
     end
   end
 
+  describe "path parameters" do
+    it "encodes an ID as one path segment" do
+      expect(Iamport).to receive(:pay_get).with("payments/id%20%2B%2F%3F%23%25%ED%95%9C~")
+      Iamport.payment("id +/?#%한~")
+    end
+
+    it "rejects missing, empty, and dot IDs before sending a request" do
+      expect(Iamport).not_to receive(:pay_get)
+      [nil, "", ".", ".."].each do |id|
+        expect { Iamport.payment(id) }.to raise_error(ArgumentError)
+      end
+    end
+
+    it "preserves the published customer aliases and encodes their IDs" do
+      expect(Iamport).to receive(:pay_get).with("subscribe/customers/a%20b/payments")
+      Iamport.find_subscribe_customer("a b")
+      expect(Iamport).to receive(:pay_post).with("subscribe/customers/a%20b", {})
+      Iamport.create_subscribe_customer("a b")
+    end
+  end
+
   describe ".token" do
     it "generates and returns new token" do
       expected_url = "#{IAMPORT_HOST}/users/getToken"
